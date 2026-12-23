@@ -1,0 +1,6 @@
+{
+  "name": "GridLab Microgrid Simulator",
+  "description": "Interactive microgrid simulation and battery storage dispatch optimizer with rule-based, peak shaving, time-of-use, and dynamic programming controllers.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

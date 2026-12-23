@@ -1,0 +1,253 @@
+import { ControllerType, HourlyProfiles, LoadArchetype, MicrogridParams } from '../types/microgrid';
+
+export const CONTROLLER_META: Record<
+  ControllerType | 'baseline',
+  { label: string; shortLabel: string; description: string; color: string }
+> = {
+  baseline: {
+    label: 'No Storage Baseline',
+    shortLabel: 'Baseline',
+    description: 'Direct renewable consumption with no battery dispatch; grid or diesel covers all deficits.',
+    color: '#64748b',
+  },
+  rule_based: {
+    label: 'Rule-Based (Self-Consumption)',
+    shortLabel: 'Rule-Based',
+    description: 'Charges battery from any renewable surplus and discharges immediately during deficits.',
+    color: '#059669',
+  },
+  peak_shaving: {
+    label: 'Peak Shaving Controller',
+    shortLabel: 'Peak Shaving',
+    description: 'Caps grid import below the configured demand limit while maintaining reserve energy for peaks.',
+    color: '#d97706',
+  },
+  tou_arbitrage: {
+    label: 'Time-of-Use Arbitrage',
+    shortLabel: 'TOU Arbitrage',
+    description: 'Pre-charges during low off-peak tariffs and discharges aggressively during evening peak pricing.',
+    color: '#0891b2',
+  },
+  dp_optimal: {
+    label: 'Optimal Dispatch (DP Solver)',
+    shortLabel: 'DP Optimal',
+    description: 'Backward Dynamic Programming solver minimizing total energy, demand, diesel, and degradation cost.',
+    color: '#2563eb',
+  },
+};
+
+export const LOAD_ARCHETYPES: Record<LoadArchetype, { label: string; profile: number[] }> = {
+  commercial: {
+    label: 'Commercial Campus',
+    profile: [
+      0.32, 0.30, 0.29, 0.28, 0.30, 0.36, 0.48, 0.68,
+      0.84, 0.92, 0.96, 0.98, 0.94, 0.97, 1.00, 0.95,
+      0.86, 0.72, 0.58, 0.48, 0.42, 0.38, 0.35, 0.33,
+    ],
+  },
+  residential: {
+    label: 'Residential Community',
+    profile: [
+      0.34, 0.30, 0.28, 0.27, 0.29, 0.38, 0.56, 0.72,
+      0.66, 0.52, 0.46, 0.45, 0.48, 0.50, 0.54, 0.66,
+      0.84, 0.96, 1.00, 0.94, 0.80, 0.62, 0.48, 0.39,
+    ],
+  },
+  hospital: {
+    label: 'Hospital / Critical 24-7',
+    profile: [
+      0.72, 0.70, 0.69, 0.69, 0.71, 0.76, 0.84, 0.90,
+      0.95, 0.98, 1.00, 0.99, 0.97, 0.98, 0.99, 0.96,
+      0.92, 0.88, 0.84, 0.81, 0.78, 0.76, 0.74, 0.73,
+    ],
+  },
+  industrial: {
+    label: 'Industrial Shift',
+    profile: [
+      0.45, 0.44, 0.44, 0.45, 0.50, 0.68, 0.88, 0.96,
+      0.99, 1.00, 0.98, 0.86, 0.94, 0.98, 0.97, 0.92,
+      0.76, 0.62, 0.58, 0.54, 0.50, 0.48, 0.46, 0.45,
+    ],
+  },
+};
+
+export const DEFAULT_SOLAR_PROFILE: number[] = [
+  0.00, 0.00, 0.00, 0.00, 0.00, 0.03, 0.14, 0.34,
+  0.56, 0.76, 0.91, 0.99, 1.00, 0.95, 0.84, 0.66,
+  0.44, 0.22, 0.06, 0.00, 0.00, 0.00, 0.00, 0.00,
+];
+
+export const DEFAULT_WIND_PROFILE: number[] = [
+  0.62, 0.66, 0.70, 0.68, 0.64, 0.58, 0.50, 0.42,
+  0.36, 0.32, 0.35, 0.40, 0.46, 0.52, 0.56, 0.60,
+  0.68, 0.74, 0.78, 0.75, 0.70, 0.66, 0.64, 0.62,
+];
+
+export const SCENARIO_PRESETS: Array<{
+  id: string;
+  name: string;
+  subtitle: string;
+  params: MicrogridParams;
+  profiles: HourlyProfiles;
+}> = [
+  {
+    id: 'campus',
+    name: 'Campus Microgrid',
+    subtitle: 'Solar + wind + BESS, grid-connected TOU',
+    params: {
+      presetId: 'campus',
+      name: 'Campus Microgrid',
+      gridMode: 'grid_connected',
+      controller: 'dp_optimal',
+      solarCapacityKw: 260,
+      windCapacityKw: 110,
+      cloudCover: 0.15,
+      windVariability: 0.22,
+      batteryCapacityKwh: 650,
+      batteryMaxPowerKw: 220,
+      socMinPct: 12,
+      socMaxPct: 95,
+      initialSocPct: 48,
+      roundTripEfficiencyPct: 90,
+      degradationCostPerKwh: 0.015,
+      peakLoadKw: 280,
+      loadArchetype: 'commercial',
+      demandLimitKw: 135,
+      demandChargePerKw: 0.55,
+      offPeakTariff: 0.09,
+      shoulderTariff: 0.18,
+      peakTariff: 0.36,
+      exportTariff: 0.05,
+      allowExport: true,
+      dieselMaxKw: 250,
+      dieselCostPerKwh: 0.38,
+      gridEmissionKgPerKwh: 0.41,
+      dieselEmissionKgPerKwh: 0.72,
+    },
+    profiles: {
+      load: [...LOAD_ARCHETYPES.commercial.profile],
+      solar: [...DEFAULT_SOLAR_PROFILE],
+      wind: [...DEFAULT_WIND_PROFILE],
+    },
+  },
+  {
+    id: 'sunny_island',
+    name: 'Sunny Islanded',
+    subtitle: 'Remote off-grid solar + storage + diesel backup',
+    params: {
+      presetId: 'sunny_island',
+      name: 'Sunny Islanded',
+      gridMode: 'islanded',
+      controller: 'dp_optimal',
+      solarCapacityKw: 340,
+      windCapacityKw: 90,
+      cloudCover: 0.08,
+      windVariability: 0.18,
+      batteryCapacityKwh: 1100,
+      batteryMaxPowerKw: 320,
+      socMinPct: 15,
+      socMaxPct: 95,
+      initialSocPct: 55,
+      roundTripEfficiencyPct: 91,
+      degradationCostPerKwh: 0.015,
+      peakLoadKw: 200,
+      loadArchetype: 'residential',
+      demandLimitKw: 100,
+      demandChargePerKw: 0.0,
+      offPeakTariff: 0.09,
+      shoulderTariff: 0.18,
+      peakTariff: 0.36,
+      exportTariff: 0.0,
+      allowExport: false,
+      dieselMaxKw: 220,
+      dieselCostPerKwh: 0.42,
+      gridEmissionKgPerKwh: 0.41,
+      dieselEmissionKgPerKwh: 0.74,
+    },
+    profiles: {
+      load: [...LOAD_ARCHETYPES.residential.profile],
+      solar: [...DEFAULT_SOLAR_PROFILE],
+      wind: [...DEFAULT_WIND_PROFILE],
+    },
+  },
+  {
+    id: 'cloudy_peak',
+    name: 'Cloudy Peak Day',
+    subtitle: 'Intermittent solar with steep evening tariff',
+    params: {
+      presetId: 'cloudy_peak',
+      name: 'Cloudy Peak Day',
+      gridMode: 'grid_connected',
+      controller: 'tou_arbitrage',
+      solarCapacityKw: 240,
+      windCapacityKw: 60,
+      cloudCover: 0.48,
+      windVariability: 0.32,
+      batteryCapacityKwh: 800,
+      batteryMaxPowerKw: 260,
+      socMinPct: 10,
+      socMaxPct: 95,
+      initialSocPct: 35,
+      roundTripEfficiencyPct: 89,
+      degradationCostPerKwh: 0.015,
+      peakLoadKw: 310,
+      loadArchetype: 'residential',
+      demandLimitKw: 170,
+      demandChargePerKw: 0.70,
+      offPeakTariff: 0.08,
+      shoulderTariff: 0.20,
+      peakTariff: 0.48,
+      exportTariff: 0.04,
+      allowExport: true,
+      dieselMaxKw: 280,
+      dieselCostPerKwh: 0.38,
+      gridEmissionKgPerKwh: 0.46,
+      dieselEmissionKgPerKwh: 0.72,
+    },
+    profiles: {
+      load: [...LOAD_ARCHETYPES.residential.profile],
+      solar: [...DEFAULT_SOLAR_PROFILE],
+      wind: [...DEFAULT_WIND_PROFILE],
+    },
+  },
+  {
+    id: 'high_wind',
+    name: 'High-Wind Industrial',
+    subtitle: '24/7 plant load with peak demand shaving',
+    params: {
+      presetId: 'high_wind',
+      name: 'High-Wind Industrial',
+      gridMode: 'grid_connected',
+      controller: 'peak_shaving',
+      solarCapacityKw: 180,
+      windCapacityKw: 320,
+      cloudCover: 0.22,
+      windVariability: 0.35,
+      batteryCapacityKwh: 950,
+      batteryMaxPowerKw: 350,
+      socMinPct: 12,
+      socMaxPct: 92,
+      initialSocPct: 50,
+      roundTripEfficiencyPct: 90,
+      degradationCostPerKwh: 0.018,
+      peakLoadKw: 410,
+      loadArchetype: 'industrial',
+      demandLimitKw: 210,
+      demandChargePerKw: 0.85,
+      offPeakTariff: 0.07,
+      shoulderTariff: 0.16,
+      peakTariff: 0.34,
+      exportTariff: 0.05,
+      allowExport: true,
+      dieselMaxKw: 350,
+      dieselCostPerKwh: 0.39,
+      gridEmissionKgPerKwh: 0.38,
+      dieselEmissionKgPerKwh: 0.72,
+    },
+    profiles: {
+      load: [...LOAD_ARCHETYPES.industrial.profile],
+      solar: [...DEFAULT_SOLAR_PROFILE],
+      wind: [...DEFAULT_WIND_PROFILE],
+    },
+  },
+];
